@@ -26,6 +26,7 @@ interface IListChoice {
 function formatSyncTime(iso: string): string {
   const d = new Date(iso);
   const time = { hour: "2-digit", minute: "2-digit" } as const;
+
   return d.toDateString() === new Date().toDateString()
     ? d.toLocaleTimeString(undefined, time)
     : d.toLocaleString(undefined, { month: "short", day: "numeric", ...time });

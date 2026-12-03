@@ -18,6 +18,7 @@ All notable changes to `psnpp-gist`.
 - Your token is now stored by the userscript manager instead of in the site's storage: **paste it again in settings after updating**
 - Edits are sent right away when you close or leave the tab
 - The page reloads by itself after pulling changes
+- Gist Sync has its own tab in PSNP+ settings
 
 ### Fixed
 

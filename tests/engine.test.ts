@@ -11,17 +11,8 @@ import {
 import { fetchGist } from "../src/api.ts";
 import { LISTS_KEY, RELOAD_GUARD_KEY, STATUS_KEY } from "../src/constants.ts";
 import { loadBase } from "../src/sync/store.ts";
-import {
-  GIST_ID,
-  idle,
-  localNames,
-  makeEngine,
-  makeList,
-  setLocal,
-  setRemote,
-  setSynced,
-  sync,
-} from "./helpers.ts";
+import { GIST_ID, makeList } from "./fixtures.ts";
+import { idle, localNames, makeEngine, setLocal, setRemote, setSynced, sync } from "./helpers.ts";
 
 const A0 = makeList("a", "A0");
 const A1 = makeList("a", "A1");
@@ -53,6 +44,7 @@ describe("pull", () => {
   test("reloads even when the push fails", async () => {
     setLocal(A0, B1);
     gist.patchStatus = 500;
+
     const engine = makeEngine({ files: ["a", "b"] });
     await sync(engine);
 
@@ -92,6 +84,7 @@ describe("pull", () => {
     setLocal(A0, B1);
     setRemote([A1, 2], [makeList("b", "B2"), 2]);
     conflictDialog.mockRejectedValue(new Error("no facebox"));
+
     const engine = makeEngine({ files: ["a", "b"] });
     await sync(engine);
 
@@ -103,6 +96,7 @@ describe("pull", () => {
     const now = Date.now();
     setSystemTime(now);
     sessionStorage.setItem(RELOAD_GUARD_KEY, String(now - 10_000));
+
     await sync(makeEngine({ files: ["a", "b"] }));
     expect(page.reloads).toBe(0);
     expect(pendingTimers()).toEqual([5000]);
@@ -118,6 +112,7 @@ describe("deletion", () => {
     setRemote([A0, 1]);
     setLocal();
     setSynced(A0, 1);
+
     await sync(makeEngine({ files: ["a"] }));
     expect(gist.files["a.json"]).toBeUndefined();
 
@@ -168,10 +163,12 @@ test("stops retrying a stale Gist", async () => {
 test("rejects a Gist with files left out", async () => {
   gist.truncated = true;
   let error: unknown = null;
+
   try {
     await fetchGist(GIST_ID, "token");
   } catch (e) {
     error = e;
   }
+
   expect(String(error)).toContain("300");
 });

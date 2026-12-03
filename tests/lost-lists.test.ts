@@ -2,16 +2,8 @@ import { beforeEach, expect, test } from "bun:test";
 import { gist, resetAll } from "./env.ts";
 import { LISTS_KEY } from "../src/constants.ts";
 import type { SyncEngine } from "../src/sync/engine/index.ts";
-import {
-  idle,
-  localNames,
-  makeEngine,
-  makeList,
-  setLocal,
-  setRemote,
-  setSynced,
-  sync,
-} from "./helpers.ts";
+import { makeList } from "./fixtures.ts";
+import { idle, localNames, makeEngine, setLocal, setRemote, setSynced, sync } from "./helpers.ts";
 
 const A = makeList("a", "A");
 const B = makeList("b", "B");
@@ -41,16 +33,6 @@ test("restores missing lists from the Gist", async () => {
   expect(localNames()).toEqual(["A", "B"]);
 });
 
-test("restores lists PSNP+ started over from", async () => {
-  const engine = await startEngine();
-  localStorage.removeItem(LISTS_KEY);
-  setLocal(makeList("n", "new"));
-  await sync(engine);
-
-  expect(remoteLists()).toEqual(["a.json", "b.json"]);
-  expect(localNames()).toEqual(["new", "A", "B"]);
-});
-
 test("refuses to sync unreadable lists", async () => {
   localStorage.setItem(LISTS_KEY, "[{bad");
   const engine = await startEngine();
@@ -60,26 +42,15 @@ test("refuses to sync unreadable lists", async () => {
   expect(localStorage.getItem(LISTS_KEY)).toBe("[{bad");
 });
 
-test("restores lists PSNP+ replaced after they became unreadable", async () => {
-  localStorage.setItem(LISTS_KEY, "[{bad");
-  const engine = await startEngine();
-  setLocal();
-  await sync(engine);
-
-  expect(remoteLists()).toEqual(["a.json", "b.json"]);
-  expect(localNames()).toEqual(["A", "B"]);
-});
-
-test("still deletes the last list", async () => {
-  const engine = await startEngine();
+test("keeps the only list in the Gist when PSNP+ data is cleared", async () => {
   setLocal(A);
-  await sync(engine);
-  expect(remoteLists()).toEqual(["a.json"]);
-
+  setRemote([A, 1]);
+  const engine = await startEngine();
   localStorage.removeItem(LISTS_KEY);
   await sync(engine);
-  expect(remoteLists()).toEqual([]);
-  expect(localNames()).toEqual([]);
+
+  expect(remoteLists()).toEqual(["a.json"]);
+  expect(localNames()).toEqual(["A"]);
 });
 
 test("still deletes lists when PSNP+ saves an empty array", async () => {

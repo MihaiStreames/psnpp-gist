@@ -51,6 +51,7 @@ interface IRequest {
 
 function patchGist(data: string): void {
   const { files } = JSON.parse(data) as { files: Record<string, { content: string } | null> };
+
   for (const [name, file] of Object.entries(files)) {
     if (file === null) Reflect.deleteProperty(gist.files, name);
     else gist.files[name] = file;
@@ -73,7 +74,7 @@ let notifyMutation = (): void => undefined;
 export const panel = {
   config: { token: "", gists: [] } as IGistConfig,
   open(): void {
-    inner = { querySelector: () => null, querySelectorAll: () => [] };
+    inner = { querySelector: () => null };
     notifyMutation();
   },
 };
@@ -98,7 +99,7 @@ Object.assign(globalThis, {
   document: {
     body: {},
     addEventListener: () => undefined,
-    querySelector: (s: string) => (s === "#inner" ? inner : null),
+    querySelector: () => null,
   },
   window: { addEventListener: () => undefined },
   location: {
@@ -114,6 +115,10 @@ Object.assign(globalThis, {
 });
 
 void mock.module("../src/ui/conflict.ts", () => ({ showConflictDialog: conflictDialog }));
+void mock.module("../src/settings/placement.ts", () => ({
+  findSettings: () => inner,
+  placeSection: () => undefined,
+}));
 void mock.module("../src/settings/credit.ts", () => ({ injectCredit: () => undefined }));
 void mock.module("../src/settings/section.ts", () => ({
   SECTION_ID: "section",
@@ -127,9 +132,11 @@ export function freshBrowser(): void {
     sessionStorage: new MemoryStorage(),
   });
   Object.assign(page, { failWritesTo: "", reloads: 0 });
+
   timers.length = 0;
   inner = null;
   panel.config = { token: "", gists: [] };
+
   conflictDialog.mockReset();
   conflictDialog.mockResolvedValue("later");
   setSystemTime();

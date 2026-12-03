@@ -7,15 +7,19 @@ import {
   replayEntryEdits,
   saveToken,
 } from "../storage.ts";
-import type { IGistConfig } from "../types.ts";
+import { clearBase } from "../sync/store.ts";
+import type { IGistConfig, IGistEntry } from "../types.ts";
 import { injectCredit } from "./credit.ts";
+import { findSettings, placeSection } from "./placement.ts";
 import { SECTION_ID, buildSection } from "./section.ts";
 
-function anchorFor(inner: Element): Element | null {
-  const trophyH3 = Array.from(inner.querySelectorAll("h3")).find(
-    h => h.textContent === "Trophy List",
-  );
-  return trophyH3?.closest(".row") ?? inner.querySelector(".bottom.cf");
+// an old base would make a list missing here look deleted
+function forgetNewLists(gists: IGistEntry[]): void {
+  const before = new Map(loadGistEntries()?.map(g => [g.id, g.files]));
+
+  for (const { id, files } of gists) {
+    for (const uuid of files) if (before.get(id)?.includes(uuid) !== true) clearBase(id, uuid);
+  }
 }
 
 export function setupSettings(): void {
@@ -28,6 +32,7 @@ export function setupSettings(): void {
     const parsed = JSON.parse(value) as Record<string, unknown>;
     const config = readSection();
     replayEntryEdits(config.gists);
+    forgetNewLists(config.gists);
 
     if (config.token !== loadToken()) saveToken(config.token);
 
@@ -39,7 +44,7 @@ export function setupSettings(): void {
   });
 
   new MutationObserver(() => {
-    const inner = document.querySelector("#inner");
+    const inner = findSettings();
     if (inner === null) {
       readSection = null;
       return;
@@ -51,6 +56,6 @@ export function setupSettings(): void {
     clearEntryEdits();
     const section = buildSection(loadGistEntries() ?? []);
     readSection = section.read;
-    anchorFor(inner)?.before(section.el);
+    placeSection(inner, section.el);
   }).observe(document.body, { childList: true, subtree: true });
 }

@@ -1,13 +1,11 @@
-import { EMPTIED_KEY, LISTS_KEY, SETTINGS_KEY, TOKEN_KEY } from "./constants.ts";
+import { LISTS_KEY, SETTINGS_KEY, TOKEN_KEY } from "./constants.ts";
 import { warn } from "./log.ts";
 import { t } from "./strings.ts";
 import type { GistConfigState, IGistEntry, IList } from "./types.ts";
 
 const transforms: Array<[string, (value: string) => string]> = [];
 const effects: Array<[string, () => void]> = [];
-const removals: Array<[string, () => void]> = [];
 let patched = false;
-let removePatched = false;
 
 // our own changes to a Gist entry, replayed over the settings panel when it saves
 const entryEdits: Array<[string, (entry: IGistEntry) => void]> = [];
@@ -44,21 +42,6 @@ function patchSetItem(): void {
   };
 }
 
-function patchRemoveItem(): void {
-  if (removePatched) return;
-  removePatched = true;
-
-  // eslint-disable-next-line @typescript-eslint/unbound-method
-  const original = Storage.prototype.removeItem;
-
-  Storage.prototype.removeItem = function (key: string): void {
-    runHooks(removals, key, fn => {
-      fn();
-    });
-    original.call(this, key);
-  };
-}
-
 export function onStorageSet(key: string, transform: (value: string) => string): void {
   patchSetItem();
   transforms.push([key, transform]);
@@ -67,12 +50,6 @@ export function onStorageSet(key: string, transform: (value: string) => string):
 export function onStorageEffect(key: string, fn: () => void): void {
   patchSetItem();
   effects.push([key, fn]);
-}
-
-// runs before the key is removed
-export function onStorageRemove(key: string, fn: () => void): void {
-  patchRemoveItem();
-  removals.push([key, fn]);
 }
 
 export function readJson<T>(key: string, fallback: T): T {
@@ -160,15 +137,16 @@ export function loadLists(): IList[] {
   return readJson<IList[]>(LISTS_KEY, []);
 }
 
-// "missing" means the lists got lost, "emptied" that the user deleted the last one
-export type ListsState = "ok" | "emptied" | "missing" | "corrupt";
+// PSNP+ saves [] when the last list is deleted, so "missing" means lost or cleared
+export type ListsState = "ok" | "missing" | "corrupt";
 
 export function listsState(): ListsState {
   const raw = localStorage.getItem(LISTS_KEY);
-  if (raw === null) return localStorage.getItem(EMPTIED_KEY) !== null ? "emptied" : "missing";
+  if (raw === null) return "missing";
 
   try {
-    return Array.isArray(JSON.parse(raw)) ? "ok" : "corrupt";
+    JSON.parse(raw);
+    return "ok";
   } catch {
     return "corrupt";
   }

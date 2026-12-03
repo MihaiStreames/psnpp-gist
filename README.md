@@ -34,7 +34,7 @@ Fine-grained tokens work too (account permission **Gists: read and write**). If 
 
 ### 2. Configure the script
 
-Open PSNP+ settings. You should see the **Gist Sync** section at the bottom:
+Open PSNP+ settings and go to the **Gist Sync** tab:
 
 1. Paste your token in the **GitHub PAT** field
 2. Either click **Create a new secret one** to make a fresh Gist, or paste the ID of an existing Gist (the long hash at the end of its URL) in **Add Gist** and click the download button

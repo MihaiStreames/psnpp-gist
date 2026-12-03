@@ -3,16 +3,8 @@ import { panel, resetAll } from "./env.ts";
 import { SETTINGS_KEY } from "../src/constants.ts";
 import { setupSettings } from "../src/settings/index.ts";
 import { writeJson } from "../src/storage.ts";
-import {
-  makeEngine,
-  makeEntry,
-  makeList,
-  setLocal,
-  setRemote,
-  setSynced,
-  storedEntry,
-  sync,
-} from "./helpers.ts";
+import { makeEntry, makeList } from "./fixtures.ts";
+import { makeEngine, setLocal, setRemote, setSynced, storedEntry, sync } from "./helpers.ts";
 
 beforeEach(resetAll);
 

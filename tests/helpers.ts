@@ -4,30 +4,7 @@ import { SyncEngine } from "../src/sync/engine/index.ts";
 import { getListSnapshot, saveBase } from "../src/sync/store.ts";
 import type { IGistEntry, IList } from "../src/types.ts";
 import { gist } from "./env.ts";
-
-export const GIST_ID = "gist";
-
-export const makeList = (id: string, name: string): IList => ({
-  id,
-  name,
-  timestamp: 1,
-  tags: [],
-  orderBy: "",
-  direction: "",
-  removeGames: "never",
-  removeStartedGames: false,
-  note: "",
-  games: [],
-});
-
-export const makeEntry = (overrides: Partial<IGistEntry> = {}): IGistEntry => ({
-  id: GIST_ID,
-  files: [],
-  readOnly: false,
-  autoAdd: false,
-  ignored: [],
-  ...overrides,
-});
+import { GIST_ID, makeEntry } from "./fixtures.ts";
 
 export const makeEngine = (entry: Partial<IGistEntry>): SyncEngine =>
   new SyncEngine({ token: "token", gists: [makeEntry(entry)] });

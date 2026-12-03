@@ -78,17 +78,13 @@ export function showConflictDialog(info: IConflictInfo): Promise<TConflictChoice
   if (open !== null && open.style.display !== "none") return Promise.resolve("later");
 
   return new Promise(resolve => {
-    let done = false;
-    const finish = (choice: TConflictChoice): void => {
-      if (done) return;
-      done = true;
-      resolve(choice);
-    };
+    // closing with the X, the overlay or Escape = decide later
+    let picked: TConflictChoice = "later";
 
     const action = (label: string, color: ButtonColor, choice: TConflictChoice): HTMLElement => {
       const b = button(color, label);
       onClick(b, () => {
-        finish(choice);
+        picked = choice;
         closeFacebox();
       });
       return b;
@@ -147,9 +143,9 @@ export function showConflictDialog(info: IConflictInfo): Promise<TConflictChoice
       ),
     );
 
-    // closing with the X, the overlay or Escape = decide later
-    jq(document).one("close.facebox", () => {
-      finish("later");
+    // not close.facebox: the box is still fading out then, and the next dialog would be skipped
+    jq(document).one("afterClose.facebox", () => {
+      resolve(picked);
     });
 
     jq.facebox(content);

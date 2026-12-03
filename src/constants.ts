@@ -10,7 +10,6 @@ export const BACKUP_KEY_PREFIX = "psnpp-gist-backup:";
 export const DEVICE_KEY = "psnpp-gist-device";
 export const LOCAL_EDIT_KEY = "psnpp-gist-local-edit";
 export const STATUS_KEY = "psnpp-gist-status";
-export const EMPTIED_KEY = "psnpp-gist-emptied";
 export const RELOAD_GUARD_KEY = "psnpp-gist-reloaded-at";
 
 export const MANIFEST_FILENAME = "psnpp-manifest.json";
