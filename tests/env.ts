@@ -95,7 +95,12 @@ class FakeMutationObserver {
 Object.assign(globalThis, {
   Storage: MemoryStorage,
   MutationObserver: FakeMutationObserver,
-  document: { body: {}, querySelector: (s: string) => (s === "#inner" ? inner : null) },
+  document: {
+    body: {},
+    addEventListener: () => undefined,
+    querySelector: (s: string) => (s === "#inner" ? inner : null),
+  },
+  window: { addEventListener: () => undefined },
   location: {
     reload: () => {
       page.reloads++;

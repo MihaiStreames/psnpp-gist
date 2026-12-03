@@ -26,6 +26,7 @@ export const t = {
     deferred: (names: string[]) =>
       `Not synced: ${names.map(n => `"${n}"`).join(", ")} changed in both places. Click to resolve.`,
     readOnly: "This Gist is read-only for your token; local changes are not uploaded.",
+    corruptLists: "PSNP+'s lists in this browser are unreadable. Syncing is paused.",
     untitled: "Untitled list",
     olderVersion: "Saved by an older script version",
     thisDevice: (device: string) => `${device} (this device)`,

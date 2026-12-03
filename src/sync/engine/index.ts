@@ -1,12 +1,20 @@
 import { GistApiError } from "../../api.ts";
-import { LISTS_KEY, LOCAL_EDIT_KEY, RELOAD_GUARD_KEY } from "../../constants.ts";
+import { EMPTIED_KEY, LISTS_KEY, LOCAL_EDIT_KEY, RELOAD_GUARD_KEY } from "../../constants.ts";
 import { log, short, warn } from "../../log.ts";
-import { loadLists, onStorageEffect, saveLists, updateGistEntry } from "../../storage.ts";
+import {
+  listsState,
+  loadLists,
+  onStorageEffect,
+  onStorageRemove,
+  onStorageSet,
+  saveLists,
+  updateGistEntry,
+} from "../../storage.ts";
 import { t } from "../../strings.ts";
 import type { IGistConfig, IGistEntry, IList, SyncState } from "../../types.ts";
 import { showConflictDialog, type IConflictInfo } from "../../ui/conflict.ts";
 import { getDevice } from "../device.ts";
-import { recordGistStatus } from "../store.ts";
+import { clearBase, recordGistStatus } from "../store.ts";
 import { syncGist, type IPassContext, type IPendingConflict } from "./pass.ts";
 
 const DEBOUNCE_MS = 1500;
@@ -43,9 +51,25 @@ export class SyncEngine {
   }
 
   start(): void {
+    // PSNP+ can start over after losing its lists, before a pass notices they are gone
+    onStorageSet(LISTS_KEY, value => {
+      const state = listsState();
+      if (state === "missing" || state === "corrupt") this.forgetBases();
+      return value;
+    });
+
     onStorageEffect(LISTS_KEY, () => {
+      localStorage.removeItem(EMPTIED_KEY);
       if (this.suppress) return;
       localStorage.setItem(LOCAL_EDIT_KEY, new Date().toISOString());
+      this.schedule();
+    });
+
+    onStorageRemove(LISTS_KEY, () => {
+      if (listsState() !== "ok" || loadLists().length > 1) return;
+      const now = new Date().toISOString();
+      localStorage.setItem(EMPTIED_KEY, now);
+      localStorage.setItem(LOCAL_EDIT_KEY, now);
       this.schedule();
     });
 
@@ -178,6 +202,12 @@ export class SyncEngine {
         this.ctx.resolutions.set(key, choice);
         this.rerun = true;
       }
+    }
+  }
+
+  private forgetBases(): void {
+    for (const entry of this.config.gists) {
+      for (const uuid of entry.files) clearBase(entry.id, uuid);
     }
   }
 

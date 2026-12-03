@@ -1,7 +1,7 @@
 import { fetchGist, writeFiles } from "../../api.ts";
 import { LOCAL_EDIT_KEY, MANIFEST_FILENAME, SYNC_FILENAME } from "../../constants.ts";
 import { log, short, warn } from "../../log.ts";
-import { loadLists, updateGistEntry } from "../../storage.ts";
+import { listsState, loadLists, updateGistEntry } from "../../storage.ts";
 import { t } from "../../strings.ts";
 import type { IGistEntry, IList, TManifest, TSyncFile } from "../../types.ts";
 import type { IConflictInfo } from "../../ui/conflict.ts";
@@ -50,7 +50,7 @@ const version = (list: IList | null): IVersion | null =>
   list !== null ? { list, snap: getListSnapshot(list) } : null;
 
 class GistPass {
-  private lists = loadLists();
+  private lists: IList[];
   private readonly manifest: TManifest;
   private readonly syncFile: TSyncFile;
   private readonly writes: Record<string, string | null> = {};
@@ -66,6 +66,12 @@ class GistPass {
     private readonly files: Record<string, string>,
     scopeWarning: string | null,
   ) {
+    const state = listsState();
+    if (state === "corrupt") throw new Error(t.sync.corruptLists);
+    // without a base, lost lists come back from the Gist instead of counting as deleted
+    if (state === "missing") for (const uuid of entry.files) clearBase(entry.id, uuid);
+
+    this.lists = loadLists();
     this.manifest = (parseFile(files, MANIFEST_FILENAME) as TManifest | null) ?? {};
     this.syncFile = (parseFile(files, SYNC_FILENAME) as TSyncFile | null) ?? {};
     this.result = { stale: false, conflicts: [], warning: scopeWarning };
@@ -193,6 +199,7 @@ class GistPass {
   }
 
   async commit(): Promise<IPassResult> {
+    // lists before bases: the other way around, a failed save looks like a local edit
     if (this.localDirty) {
       this.ctx.saveLists(this.lists);
       for (const fn of this.afterPull) fn();

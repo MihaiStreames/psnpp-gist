@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
-// must come first: src reads these globals when it loads
 import {
   conflictDialog,
   fireTimer,

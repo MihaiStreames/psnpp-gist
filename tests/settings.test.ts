@@ -1,5 +1,4 @@
 import { beforeEach, expect, test } from "bun:test";
-// must come first: src reads these globals when it loads
 import { panel, resetAll } from "./env.ts";
 import { SETTINGS_KEY } from "../src/constants.ts";
 import { setupSettings } from "../src/settings/index.ts";
