@@ -98,10 +98,8 @@ Object.assign(globalThis, {
   MutationObserver: FakeMutationObserver,
   document: {
     body: {},
-    addEventListener: () => undefined,
     querySelector: () => null,
   },
-  window: { addEventListener: () => undefined },
   location: {
     reload: () => {
       page.reloads++;

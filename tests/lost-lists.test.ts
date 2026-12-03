@@ -3,17 +3,16 @@ import { gist, resetAll } from "./env.ts";
 import { LISTS_KEY } from "../src/constants.ts";
 import type { SyncEngine } from "../src/sync/engine/index.ts";
 import { makeList } from "./fixtures.ts";
-import { idle, localNames, makeEngine, setLocal, setRemote, setSynced, sync } from "./helpers.ts";
+import { localNames, makeEngine, setLocal, setRemote, setSynced, sync } from "./helpers.ts";
 
 const A = makeList("a", "A");
 const B = makeList("b", "B");
 
 const remoteLists = (): string[] => Object.keys(gist.files).filter(f => !f.startsWith("psnpp-"));
 
-async function startEngine(): Promise<SyncEngine> {
+async function syncedEngine(): Promise<SyncEngine> {
   const engine = makeEngine({ files: ["a", "b"] });
-  engine.start();
-  await idle(engine);
+  await sync(engine);
   return engine;
 }
 
@@ -27,7 +26,7 @@ beforeEach(() => {
 
 test("restores missing lists from the Gist", async () => {
   localStorage.removeItem(LISTS_KEY);
-  await startEngine();
+  await syncedEngine();
 
   expect(remoteLists()).toEqual(["a.json", "b.json"]);
   expect(localNames()).toEqual(["A", "B"]);
@@ -35,7 +34,7 @@ test("restores missing lists from the Gist", async () => {
 
 test("refuses to sync unreadable lists", async () => {
   localStorage.setItem(LISTS_KEY, "[{bad");
-  const engine = await startEngine();
+  const engine = await syncedEngine();
 
   expect(engine.state.status).toBe("error");
   expect(remoteLists()).toEqual(["a.json", "b.json"]);
@@ -45,7 +44,7 @@ test("refuses to sync unreadable lists", async () => {
 test("keeps the only list in the Gist when PSNP+ data is cleared", async () => {
   setLocal(A);
   setRemote([A, 1]);
-  const engine = await startEngine();
+  const engine = await syncedEngine();
   localStorage.removeItem(LISTS_KEY);
   await sync(engine);
 
@@ -54,7 +53,7 @@ test("keeps the only list in the Gist when PSNP+ data is cleared", async () => {
 });
 
 test("still deletes lists when PSNP+ saves an empty array", async () => {
-  const engine = await startEngine();
+  const engine = await syncedEngine();
   setLocal();
   await sync(engine);
 
