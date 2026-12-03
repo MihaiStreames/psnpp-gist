@@ -1,9 +1,9 @@
 import { el, tip } from "./dom.ts";
 
-export function makeInput(value: string, validate?: (v: string) => boolean): HTMLInputElement {
-  const input = document.createElement("input");
-  input.type = "text";
-  input.value = value;
+export const COLORS = { error: "#c9302c", ok: "#5a9a3a", muted: "#888" } as const;
+
+export function makeInput(validate?: (v: string) => boolean): HTMLInputElement {
+  const input = el("input", { type: "text" });
 
   if (validate !== undefined) {
     input.addEventListener("input", () => {
@@ -15,49 +15,44 @@ export function makeInput(value: string, validate?: (v: string) => boolean): HTM
   return input;
 }
 
+export function checkbox(checked: boolean): HTMLInputElement {
+  return el("input", { type: "checkbox", checked });
+}
+
+export function panelColumn(title: string, cols: number, ...children: HTMLElement[]): HTMLElement {
+  return el(
+    "div",
+    `col-xs-${cols}`,
+    el("div", "title center flex v-align", el("div", "grow", el("h3", { textContent: title }))),
+    el("div", { className: "box no-top-border form", style: "padding: 10px;" }, ...children),
+  );
+}
+
 export function panelSection(title: string, ...children: HTMLElement[]): HTMLElement {
-  const h3 = el("h3");
-  h3.textContent = title;
+  return el("div", "row", panelColumn(title, 12, ...children));
+}
 
-  const grow = el("div", "grow");
-  grow.appendChild(h3);
+export function panelLabel(text: string): HTMLElement {
+  return el(
+    "div",
+    { className: "col-xs-2", style: "text-align: right;" },
+    el("span", { className: "small-title", textContent: text }),
+  );
+}
 
-  const titleDiv = el("div", "title center flex v-align");
-  titleDiv.appendChild(grow);
-
-  const box = el("div", "box no-top-border form");
-  box.style.padding = "10px";
-  box.append(...children);
-
-  const col = el("div", "col-xs-12");
-  col.append(titleDiv, box);
-
-  const row = el("div", "row");
-  row.appendChild(col);
-  return row;
+export function alignedRow(content: HTMLElement, className = "row"): HTMLElement {
+  return el("div", className, el("div", "col-xs-10 col-xs-offset-2", content));
 }
 
 export function panelInputRow(label: string, input: HTMLInputElement, tooltip = ""): HTMLElement {
-  const span = el("span", "small-title");
-  span.textContent = label;
+  tip(input, tooltip);
 
-  const labelCol = el("div", "col-xs-2");
-  labelCol.style.textAlign = "right";
-  labelCol.appendChild(span);
-
-  const labelEl = el("label", "input");
-  labelEl.append(input, el("i"));
-
-  const inputCol = el("div", "col-xs-10");
-  inputCol.appendChild(labelEl);
-
-  const row = el("div", "row middle-xs");
-  row.style.cssText = "margin-top: 10px; margin-bottom: 10px;";
-  row.append(labelCol, inputCol);
-
-  if (tooltip !== "") tip(input, tooltip);
-
-  return row;
+  return el(
+    "div",
+    { className: "row middle-xs", style: "margin-top: 10px; margin-bottom: 10px;" },
+    panelLabel(label),
+    el("div", "col-xs-10", el("label", "input", input, el("i"))),
+  );
 }
 
 export function panelCheckboxRow(
@@ -65,17 +60,8 @@ export function panelCheckboxRow(
   input: HTMLInputElement,
   tooltip = "",
 ): HTMLElement {
-  const span = el("span");
-  span.textContent = label;
-  if (tooltip !== "") tip(span, tooltip);
+  const text = el("span", { textContent: label });
+  tip(text, tooltip);
 
-  const labelEl = el("label", "checkbox");
-  labelEl.append(input, el("i"), span);
-
-  const col = el("div", "col-xs-10 col-xs-offset-2");
-  col.appendChild(labelEl);
-
-  const row = el("div", "row middle-xs");
-  row.appendChild(col);
-  return row;
+  return alignedRow(el("label", "checkbox", input, el("i"), text), "row middle-xs");
 }

@@ -1,5 +1,6 @@
 import { MANIFEST_FILENAME } from "./constants.ts";
-import type { IList } from "./types.ts";
+import { t } from "./strings.ts";
+import type { TManifest } from "./types.ts";
 
 const GIST_API = "https://api.github.com/gists";
 
@@ -17,52 +18,15 @@ export class GistApiError extends Error {
   static message(e: GistError): string {
     switch (e.kind) {
       case "unauthorized":
-        return "Token is invalid or expired. Check your GitHub PAT.";
+        return t.api.unauthorized;
       case "forbidden":
-        return "No write access to this Gist. Check your token permissions.";
+        return t.api.forbidden;
       case "not-found":
-        return "Gist not found. Check your Gist ID.";
+        return t.api.notFound;
       case "http-error":
-        return `GitHub API error (${e.status}). Try again later.`;
+        return t.api.httpError(e.status);
     }
   }
-}
-
-interface IGistResponse {
-  files: Record<string, { content: string } | undefined>;
-  updated_at: string;
-}
-
-interface IManifestResult {
-  manifest: Record<string, string> | null;
-  scopeWarning: string | null;
-  gistUpdatedAt: string;
-}
-
-function parseResponseHeader(headers: string, name: string): string {
-  const lower = name.toLowerCase();
-
-  for (const line of headers.split("\r\n")) {
-    const colon = line.indexOf(":");
-    if (colon === -1) continue;
-    if (line.slice(0, colon).toLowerCase().trim() === lower) return line.slice(colon + 1).trim();
-  }
-
-  return "";
-}
-
-function checkScopes(headers: string): string | null {
-  // classic PATs expose scopes; fine-grained PATs return an empty header
-  const scopeHeader = parseResponseHeader(headers, "x-oauth-scopes");
-  const scopes = scopeHeader
-    .split(",")
-    .map(s => s.trim())
-    .filter(s => s !== "");
-  const unnecessary = scopes.filter(s => s !== "gist");
-
-  return unnecessary.length > 0
-    ? `Token has extra scopes: ${unnecessary.join(", ")}. Consider a gist-only PAT.`
-    : null;
 }
 
 function toGistError(status: number): GistError {
@@ -72,110 +36,112 @@ function toGistError(status: number): GistError {
   return { kind: "http-error", status };
 }
 
-function getGist(gistId: string, token: string): Promise<{ gist: IGistResponse; headers: string }> {
-  return new Promise((resolve, reject) => {
-    GM_xmlhttpRequest({
-      method: "GET",
-      url: `${GIST_API}/${gistId}`,
-      headers: { Authorization: `Bearer ${token}` },
-
-      onload: (res: Tampermonkey.Response<never>) => {
-        if (res.status !== 200) {
-          reject(new GistApiError(toGistError(res.status)));
-          return;
-        }
-
-        resolve({
-          gist: JSON.parse(res.responseText) as IGistResponse,
-          headers: res.responseHeaders,
-        });
-      },
-
-      onerror: () => {
-        reject(new Error("Network error while reaching GitHub. Check your connection."));
-      },
-    });
-  });
+interface IResponse {
+  body: string;
+  headers: string;
 }
 
-function patchGist(
-  gistId: string,
+function request(
+  method: "GET" | "POST" | "PATCH",
+  url: string,
   token: string,
-  files: Record<string, { content: string } | null>,
-): Promise<void> {
+  ok: number,
+  body?: unknown,
+): Promise<IResponse> {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
       // @ts-expect-error: @types/tampermonkey omits PATCH
-      method: "PATCH",
-      url: `${GIST_API}/${gistId}`,
+      method,
+      url,
       headers: {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
+        Accept: "application/vnd.github+json",
+        "Cache-Control": "no-cache",
+        ...(body !== undefined && { "Content-Type": "application/json" }),
       },
-      data: JSON.stringify({ files }),
+      nocache: true,
+      data: body !== undefined ? JSON.stringify(body) : undefined,
 
       onload: (res: Tampermonkey.Response<never>) => {
-        if (res.status === 200) {
-          resolve();
-        } else {
-          reject(new GistApiError(toGistError(res.status)));
-        }
+        if (res.status === ok) resolve({ body: res.responseText, headers: res.responseHeaders });
+        else reject(new GistApiError(toGistError(res.status)));
       },
 
       onerror: () => {
-        reject(new Error("Network error while saving to GitHub. Check your connection."));
+        reject(new Error(t.api.network));
       },
     });
   });
 }
 
-export async function fetchManifest(gistId: string, token: string): Promise<IManifestResult> {
-  const { gist, headers } = await getGist(gistId, token);
-  const scopeWarning = checkScopes(headers);
-  const manifestFile = gist.files[MANIFEST_FILENAME];
-
-  return {
-    manifest:
-      manifestFile !== undefined
-        ? (JSON.parse(manifestFile.content) as Record<string, string>)
-        : null,
-    scopeWarning,
-    gistUpdatedAt: gist.updated_at,
-  };
+function header(headers: string, name: string): string {
+  for (const line of headers.split("\r\n")) {
+    const colon = line.indexOf(":");
+    if (colon !== -1 && line.slice(0, colon).trim().toLowerCase() === name) {
+      return line.slice(colon + 1).trim();
+    }
+  }
+  return "";
 }
 
-export async function pullFile(gistId: string, uuid: string, token: string): Promise<IList | null> {
-  const { gist } = await getGist(gistId, token);
-  const file = gist.files[`${uuid}.json`];
-  if (file === undefined) return null;
-  return JSON.parse(file.content) as IList;
+// classic PATs expose their scopes; fine-grained PATs send an empty header
+function checkScopes(headers: string): string | null {
+  const extra = header(headers, "x-oauth-scopes")
+    .split(",")
+    .map(s => s.trim())
+    .filter(s => s !== "" && s !== "gist");
+
+  return extra.length > 0 ? t.api.extraScopes(extra) : null;
 }
 
-export async function pushFiles(
-  gistId: string,
-  lists: Record<string, IList>,
-  manifest: Record<string, string>,
-  token: string,
-): Promise<void> {
-  const files: Record<string, { content: string }> = {
-    [MANIFEST_FILENAME]: { content: JSON.stringify(manifest, null, 2) },
+export interface IGistState {
+  files: Record<string, string>; // filename -> content
+  scopeWarning: string | null;
+}
+
+export async function fetchGist(gistId: string, token: string): Promise<IGistState> {
+  const res = await request("GET", `${GIST_API}/${gistId}?t=${Date.now()}`, token, 200);
+  const gist = JSON.parse(res.body) as {
+    files: Record<string, { content: string; truncated?: boolean } | undefined>;
+    truncated?: boolean;
   };
 
-  for (const [uuid, list] of Object.entries(lists)) {
-    files[`${uuid}.json`] = { content: JSON.stringify(list, null, 2) };
+  // files left out of the response would look like remote deletions
+  if (gist.truncated === true) throw new Error(t.api.tooManyFiles);
+
+  const files: Record<string, string> = {};
+  for (const [name, file] of Object.entries(gist.files)) {
+    if (file === undefined) continue;
+    if (file.truncated === true) throw new Error(t.api.truncated(name));
+    files[name] = file.content;
   }
 
-  await patchGist(gistId, token, files);
+  return { files, scopeWarning: checkScopes(res.headers) };
 }
 
-export async function deleteFile(
+export async function fetchManifest(gistId: string, token: string): Promise<TManifest> {
+  const raw = (await fetchGist(gistId, token)).files[MANIFEST_FILENAME];
+  return raw !== undefined ? (JSON.parse(raw) as TManifest) : {};
+}
+
+// content null = delete the file
+export async function writeFiles(
   gistId: string,
-  uuid: string,
-  manifest: Record<string, string>,
   token: string,
+  files: Record<string, string | null>,
 ): Promise<void> {
-  await patchGist(gistId, token, {
-    [`${uuid}.json`]: null,
-    [MANIFEST_FILENAME]: { content: JSON.stringify(manifest, null, 2) },
+  const payload = Object.fromEntries(
+    Object.entries(files).map(([name, content]) => [name, content === null ? null : { content }]),
+  );
+  await request("PATCH", `${GIST_API}/${gistId}`, token, 200, { files: payload });
+}
+
+// creates a secret Gist holding an empty manifest, returns its id
+export async function createGist(token: string): Promise<string> {
+  const res = await request("POST", GIST_API, token, 201, {
+    description: t.api.newGistDescription,
+    public: false,
+    files: { [MANIFEST_FILENAME]: { content: "{}" } },
   });
+  return (JSON.parse(res.body) as { id: string }).id;
 }
