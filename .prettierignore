@@ -3,3 +3,4 @@
 dist/
 node_modules/
 bun.lock
+.pre-commit-config.yaml

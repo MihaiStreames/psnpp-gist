@@ -20,7 +20,7 @@ done
 cd "$(dirname "$0")/.."
 
 if [[ "$CHECK" == true ]]; then
-  pinact run --check
+  pinact run --check --min-age 7
 else
-  pinact run
+  pinact run --min-age 7
 fi

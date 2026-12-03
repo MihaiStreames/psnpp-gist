@@ -1,6 +1,3 @@
-export type TGistRegistry = Record<string, string | null>; // "gistId:uuid" -> localListId | null (null = not yet created locally)
-export type TSyncStatus = "syncing" | "synced" | "error";
-
 export interface IGame {
   id: string;
   scrapetime: number;
@@ -49,7 +46,9 @@ export interface IList {
 export interface IGistEntry {
   id: string;
   files: string[];
-  readOnly?: boolean;
+  readOnly: boolean;
+  autoAdd: boolean;
+  ignored: string[];
 }
 
 export interface IGistConfig {
@@ -62,11 +61,23 @@ export type GistConfigState =
   | { status: "partial"; message: string }
   | { status: "ok"; config: IGistConfig };
 
-export interface SyncState {
-  config: IGistConfig | null;
-  registry: TGistRegistry;
-  cachedManifest: Record<string, Record<string, string>>;
-  lastPulledAt: Record<string, string>;
-  suppressSync: boolean;
-  updateStatus: (status: TSyncStatus, detail?: string) => void;
+export type SyncState =
+  | { status: "syncing" }
+  | { status: "synced"; warning: string | null }
+  | { status: "error"; message: string }
+  | { status: "conflict"; message: string };
+
+export type GistStatus =
+  | { status: "never" }
+  | { status: "ok"; lastSync: string }
+  | { status: "error"; error: string; lastSync: string | null };
+
+export interface IRemoteMeta {
+  rev: number;
+  at: string;
+  device: string;
+  deviceId: string;
 }
+
+export type TSyncFile = Record<string, IRemoteMeta>;
+export type TManifest = Record<string, string>;

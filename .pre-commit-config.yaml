@@ -49,3 +49,11 @@ repos:
         language: system
         types_or: [ts, javascript]
         priority: 1
+
+      - id: test
+        name: test
+        entry: bun run test
+        language: system
+        types_or: [ts, javascript]
+        pass_filenames: false
+        priority: 1

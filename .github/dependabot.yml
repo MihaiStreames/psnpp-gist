@@ -38,3 +38,7 @@ updates:
       - ci
     commit-message:
       prefix: "ci(deps)"
+    groups:
+      prek-hooks:
+        patterns:
+          - "*"
