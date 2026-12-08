@@ -4,7 +4,7 @@
 
 [![TypeScript](https://img.shields.io/badge/6-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Release](https://img.shields.io/github/v/release/MihaiStreames/psnpp-gist?label=release)](https://github.com/MihaiStreames/psnpp-gist/releases/latest)
-[![CI](https://github.com/MihaiStreames/psnpp-gist/actions/workflows/test.yml/badge.svg)](https://github.com/MihaiStreames/psnpp-gist/actions/workflows/test.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/MihaiStreames/psnpp-gist/test.yml?branch=master&label=ci)](https://github.com/MihaiStreames/psnpp-gist/actions/workflows/test.yml)
 [![License](https://img.shields.io/github/license/MihaiStreames/psnpp-gist?label=license)](LICENSE)
 
 ## Install
